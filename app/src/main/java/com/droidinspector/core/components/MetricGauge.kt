@@ -1,0 +1,88 @@
+package com.droidinspector.core.components
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/**
+ * Anneau d'activité Apple Watch / iOS Fitness animé, adapté dynamiquement au thème actif.
+ */
+@Composable
+fun MetricGauge(
+    value: Float, // 0f to 100f
+    modifier: Modifier = Modifier,
+    size: Dp = 120.dp,
+    strokeWidth: Dp = 10.dp,
+    gaugeColor: Color = MaterialTheme.colorScheme.primary,
+    secondaryColor: Color = MaterialTheme.colorScheme.secondary,
+    trackColor: Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+    unit: String = "%",
+    label: String = ""
+) {
+    val animatedProgress = remember { Animatable(0f) }
+
+    LaunchedEffect(value) {
+        animatedProgress.animateTo(
+            targetValue = (value / 100f).coerceIn(0f, 1f),
+            animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing)
+        )
+    }
+
+    Box(
+        modifier = modifier.size(size),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(size)) {
+            val stroke = Stroke(width = strokeWidth.toPx(), cap = StrokeCap.Round)
+            drawCircle(
+                color = trackColor,
+                style = stroke
+            )
+            drawArc(
+                brush = Brush.sweepGradient(listOf(gaugeColor, secondaryColor, gaugeColor)),
+                startAngle = -90f,
+                sweepAngle = 360f * animatedProgress.value,
+                useCenter = false,
+                style = stroke
+            )
+        }
+
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = "${(animatedProgress.value * 100).toInt()}$unit",
+                fontSize = if (size >= 120.dp) 23.sp else 15.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            if (label.isNotEmpty()) {
+                Text(
+                    text = label,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}

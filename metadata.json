@@ -1,0 +1,6 @@
+{
+  "name": "DROID INSPECTOR X",
+  "description": "Application professionnelle d'analyse, d'exploration et de diagnostic des appareils Android, développée par @Bienvenu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

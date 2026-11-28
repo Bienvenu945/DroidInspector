@@ -1,0 +1,58 @@
+package com.droidinspector
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.compose.rememberNavController
+import com.droidinspector.core.navigation.BottomNavigationBar
+import com.droidinspector.core.navigation.NavGraph
+import com.droidinspector.core.theme.DroidInspectorTheme
+import com.droidinspector.feature.about.AboutViewModel
+import dagger.hilt.android.AndroidEntryPoint
+
+/**
+ * DROID INSPECTOR X
+ * Main Activity & Compose Host (6 iOS Themes + Cupertino Architecture)
+ * Signature: @Bienvenu
+ */
+@AndroidEntryPoint
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            val aboutViewModel: AboutViewModel = hiltViewModel()
+            val selectedTheme by aboutViewModel.selectedTheme.collectAsState()
+
+            DroidInspectorTheme(themeStyle = selectedTheme) {
+                MainAppContent()
+            }
+        }
+    }
+}
+
+@Composable
+fun MainAppContent() {
+    val navController = rememberNavController()
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        bottomBar = {
+            BottomNavigationBar(navController = navController)
+        }
+    ) { innerPadding ->
+        NavGraph(
+            navController = navController,
+            modifier = Modifier.padding(innerPadding)
+        )
+    }
+}

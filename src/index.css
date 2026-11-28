@@ -1,0 +1,116 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-mono: 'SF Mono', 'JetBrains Mono', monospace;
+    --di-primary: #10B981;
+    --di-secondary: #34D399;
+    --di-bg: #000000;
+    --di-surface: #0B110E;
+    --di-card: rgba(20, 30, 26, 0.78);
+    --di-border: rgba(52, 211, 153, 0.20);
+    --di-text: #F8FAFC;
+    --di-text-muted: #94A3B8;
+    --di-glow: rgba(16, 185, 129, 0.28);
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--di-bg);
+    color: var(--di-text);
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+/* Cupertino Inset Grouped Glassmorphism */
+.glass-panel {
+  background: var(--di-card);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 0.75px solid var(--di-border);
+}
+
+.glass-panel-subtle {
+  background: var(--di-card);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 0.75px solid var(--di-border);
+}
+
+.glass-card-hover {
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.glass-card-hover:hover {
+  border-color: var(--di-primary);
+  box-shadow: 0 10px 30px -14px var(--di-glow);
+  transform: translateY(-1px);
+}
+
+.emerald-glow {
+  box-shadow: 0 0 38px -12px var(--di-glow);
+}
+
+.emerald-glow-sm {
+  box-shadow: 0 0 22px -8px var(--di-glow);
+}
+
+/* Dynamic accent remapping for light & multi-theme Cupertino studio */
+html:not(.dark) .text-white {
+  color: #0F172A !important;
+}
+html:not(.dark) .text-slate-100,
+html:not(.dark) .text-slate-200,
+html:not(.dark) .text-slate-300 {
+  color: #334155 !important;
+}
+html:not(.dark) .text-slate-400,
+html:not(.dark) .text-slate-500 {
+  color: #64748B !important;
+}
+html:not(.dark) .bg-black\/40,
+html:not(.dark) .bg-black\/30,
+html:not(.dark) .bg-black\/20 {
+  background-color: rgba(15, 23, 42, 0.05) !important;
+}
+html:not(.dark) .border-white\/5,
+html:not(.dark) .border-white\/10 {
+  border-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+.text-emerald-400,
+.text-emerald-300 {
+  color: var(--di-primary) !important;
+}
+.bg-emerald-500 {
+  background-color: var(--di-primary) !important;
+}
+.border-emerald-500\/20,
+.border-emerald-500\/30,
+.border-emerald-500\/15 {
+  border-color: var(--di-border) !important;
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--di-border);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--di-primary);
+}
