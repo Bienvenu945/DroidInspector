@@ -35,23 +35,29 @@ class BatteryViewModel @Inject constructor(
 
     private fun observeBattery() {
         viewModelScope.launch {
-            repository.getBatteryInfo().collect { info ->
-                _uiState.value = _uiState.value.copy(
-                    isLoading = false,
-                    batteryInfo = info
-                )
+            runCatching {
+                repository.getBatteryInfo().collect { info ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        batteryInfo = info
+                    )
+                }
+            }.onFailure {
+                _uiState.value = _uiState.value.copy(isLoading = false)
             }
         }
     }
 
     private fun observeHistory() {
         viewModelScope.launch {
-            diagnosticDao.observeRecent(24).collect { snapshots ->
-                val chronological = snapshots.reversed()
-                _uiState.value = _uiState.value.copy(
-                    recentTempHistory = chronological.map { it.batteryTempCelsius },
-                    recentLevelHistory = chronological.map { it.batteryPercentage.toFloat() }
-                )
+            runCatching {
+                diagnosticDao.observeRecent(24).collect { snapshots ->
+                    val chronological = snapshots.reversed()
+                    _uiState.value = _uiState.value.copy(
+                        recentTempHistory = chronological.map { it.batteryTempCelsius },
+                        recentLevelHistory = chronological.map { it.batteryPercentage.toFloat() }
+                    )
+                }
             }
         }
     }

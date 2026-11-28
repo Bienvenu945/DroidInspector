@@ -4,13 +4,16 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.droidinspector.core.theme.AppThemeStyle
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -26,15 +29,19 @@ class PreferencesRepository @Inject constructor(
         val LAST_SAF_TREE_URI = stringPreferencesKey("last_saf_tree_uri")
     }
 
-    val selectedTheme: Flow<AppThemeStyle> = context.dataStore.data.map { prefs ->
+    private val safeData: Flow<Preferences> = context.dataStore.data.catch { exception ->
+        if (exception is IOException) emit(emptyPreferences()) else throw exception
+    }
+
+    val selectedTheme: Flow<AppThemeStyle> = safeData.map { prefs ->
         AppThemeStyle.fromId(prefs[Keys.THEME_ID])
     }
 
-    val refreshIntervalMs: Flow<Long> = context.dataStore.data.map { prefs ->
+    val refreshIntervalMs: Flow<Long> = safeData.map { prefs ->
         prefs[Keys.REFRESH_INTERVAL_MS] ?: 2000L
     }
 
-    val lastSafTreeUri: Flow<String?> = context.dataStore.data.map { prefs ->
+    val lastSafTreeUri: Flow<String?> = safeData.map { prefs ->
         prefs[Keys.LAST_SAF_TREE_URI]
     }
 

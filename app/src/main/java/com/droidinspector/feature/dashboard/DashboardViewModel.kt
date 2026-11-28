@@ -89,35 +89,39 @@ class DashboardViewModel @Inject constructor(
     }
 
     private fun loadStaticMetadata() {
-        val summary = repository.getDeviceSummary()
-        val sensors = repository.getAvailableSensors()
-        val initialBattery = repository.getCurrentBatterySnapshot()
-        _uiState.value = _uiState.value.copy(
-            deviceName = summary.deviceName,
-            manufacturer = summary.manufacturer,
-            model = summary.model,
-            androidVersion = summary.androidVersion,
-            apiLevel = summary.apiLevel,
-            buildNumber = summary.buildNumber,
-            sensorsCount = sensors.size,
-            batteryLevel = initialBattery.percentage,
-            isCharging = initialBattery.isCharging,
-            batteryStatusText = initialBattery.statusLabel,
-            batteryTemperature = initialBattery.temperatureCelsius,
-            batteryVoltageMv = initialBattery.voltageMilliVolts
-        )
+        runCatching {
+            val summary = repository.getDeviceSummary()
+            val sensors = repository.getAvailableSensors()
+            val initialBattery = repository.getCurrentBatterySnapshot()
+            _uiState.value = _uiState.value.copy(
+                deviceName = summary.deviceName,
+                manufacturer = summary.manufacturer,
+                model = summary.model,
+                androidVersion = summary.androidVersion,
+                apiLevel = summary.apiLevel,
+                buildNumber = summary.buildNumber,
+                sensorsCount = sensors.size,
+                batteryLevel = initialBattery.percentage,
+                isCharging = initialBattery.isCharging,
+                batteryStatusText = initialBattery.statusLabel,
+                batteryTemperature = initialBattery.temperatureCelsius,
+                batteryVoltageMv = initialBattery.voltageMilliVolts
+            )
+        }
     }
 
     private fun observeBatteryStream() {
         viewModelScope.launch {
-            repository.getBatteryInfo().collect { battery ->
-                _uiState.value = _uiState.value.copy(
-                    batteryLevel = battery.percentage,
-                    isCharging = battery.isCharging,
-                    batteryStatusText = battery.statusLabel,
-                    batteryTemperature = battery.temperatureCelsius,
-                    batteryVoltageMv = battery.voltageMilliVolts
-                )
+            runCatching {
+                repository.getBatteryInfo().collect { battery ->
+                    _uiState.value = _uiState.value.copy(
+                        batteryLevel = battery.percentage,
+                        isCharging = battery.isCharging,
+                        batteryStatusText = battery.statusLabel,
+                        batteryTemperature = battery.temperatureCelsius,
+                        batteryVoltageMv = battery.voltageMilliVolts
+                    )
+                }
             }
         }
     }
@@ -151,50 +155,52 @@ class DashboardViewModel @Inject constructor(
     }
 
     private suspend fun refreshDynamicMetrics() {
-        val hardware = repository.getHardwareInfo()
-        val storage = repository.getStorageInfo()
-        val network = repository.getNetworkInfo()
+        runCatching {
+            val hardware = repository.getHardwareInfo()
+            val storage = repository.getStorageInfo()
+            val network = repository.getNetworkInfo()
 
-        val ramUsed = (hardware.ramTotalBytes - hardware.ramAvailableBytes).coerceAtLeast(0L)
-        val ramPct = if (hardware.ramTotalBytes > 0L) {
-            ((ramUsed.toDouble() / hardware.ramTotalBytes.toDouble()) * 100).toFloat().coerceIn(0f, 100f)
-        } else 0f
+            val ramUsed = (hardware.ramTotalBytes - hardware.ramAvailableBytes).coerceAtLeast(0L)
+            val ramPct = if (hardware.ramTotalBytes > 0L) {
+                ((ramUsed.toDouble() / hardware.ramTotalBytes.toDouble()) * 100).toFloat().coerceIn(0f, 100f)
+            } else 0f
 
-        val storagePct = if (storage.totalBytes > 0L) {
-            ((storage.usedBytes.toDouble() / storage.totalBytes.toDouble()) * 100).toFloat().coerceIn(0f, 100f)
-        } else 0f
+            val storagePct = if (storage.totalBytes > 0L) {
+                ((storage.usedBytes.toDouble() / storage.totalBytes.toDouble()) * 100).toFloat().coerceIn(0f, 100f)
+            } else 0f
 
-        val current = _uiState.value
-        _uiState.value = current.copy(
-            isLoaded = true,
-            cpuArchitecture = hardware.cpuArchitecture,
-            cpuCoreCount = hardware.coreCount,
-            screenResolution = hardware.screenResolution,
-            screenRefreshRateHz = hardware.screenRefreshRateHz,
-            ramUsedFormatted = FormatUtils.formatGigabytesShort(ramUsed),
-            ramTotalFormatted = FormatUtils.formatGigabytesShort(hardware.ramTotalBytes),
-            ramUsagePercentage = ramPct,
-            storageUsedFormatted = FormatUtils.formatGigabytesShort(storage.usedBytes),
-            storageTotalFormatted = FormatUtils.formatGigabytesShort(storage.totalBytes),
-            storageUsagePercentage = storagePct,
-            networkTransport = network.transportLabel,
-            networkConnected = network.isConnected,
-            networkIp = network.ipAddress
-        )
+            val current = _uiState.value
+            _uiState.value = current.copy(
+                isLoaded = true,
+                cpuArchitecture = hardware.cpuArchitecture,
+                cpuCoreCount = hardware.coreCount,
+                screenResolution = hardware.screenResolution,
+                screenRefreshRateHz = hardware.screenRefreshRateHz,
+                ramUsedFormatted = FormatUtils.formatGigabytesShort(ramUsed),
+                ramTotalFormatted = FormatUtils.formatGigabytesShort(hardware.ramTotalBytes),
+                ramUsagePercentage = ramPct,
+                storageUsedFormatted = FormatUtils.formatGigabytesShort(storage.usedBytes),
+                storageTotalFormatted = FormatUtils.formatGigabytesShort(storage.totalBytes),
+                storageUsagePercentage = storagePct,
+                networkTransport = network.transportLabel,
+                networkConnected = network.isConnected,
+                networkIp = network.ipAddress
+            )
 
-        val now = System.currentTimeMillis()
-        if (now - lastRoomLogMillis >= 30_000L) {
-            lastRoomLogMillis = now
-            runCatching {
-                diagnosticDao.insert(
-                    DiagnosticSnapshotEntity(
-                        timestampMillis = now,
-                        batteryPercentage = current.batteryLevel,
-                        batteryTempCelsius = current.batteryTemperature,
-                        ramUsagePercentage = ramPct
+            val now = System.currentTimeMillis()
+            if (now - lastRoomLogMillis >= 30_000L) {
+                lastRoomLogMillis = now
+                runCatching {
+                    diagnosticDao.insert(
+                        DiagnosticSnapshotEntity(
+                            timestampMillis = now,
+                            batteryPercentage = current.batteryLevel,
+                            batteryTempCelsius = current.batteryTemperature,
+                            ramUsagePercentage = ramPct
+                        )
                     )
-                )
-                diagnosticDao.pruneOld(60)
+                    diagnosticDao.pruneOld(60)
+                }
             }
         }
     }

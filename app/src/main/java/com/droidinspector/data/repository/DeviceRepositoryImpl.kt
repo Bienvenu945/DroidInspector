@@ -16,6 +16,7 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.hardware.display.DisplayManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -25,7 +26,8 @@ import android.os.Build
 import android.os.Environment
 import android.os.StatFs
 import android.provider.DocumentsContract
-import android.view.WindowManager
+import android.view.Display
+import androidx.core.content.ContextCompat
 import com.droidinspector.core.utils.FormatUtils
 import com.droidinspector.domain.model.AppPackageInfo
 import com.droidinspector.domain.model.BatteryInfo
@@ -120,52 +122,63 @@ class DeviceRepositoryImpl @Inject constructor(
     }
 
     override fun getNetworkInfo(): NetworkInfo {
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-        val activeNetwork = cm?.activeNetwork
-        val caps = if (activeNetwork != null) cm.getNetworkCapabilities(activeNetwork) else null
+        return try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            val activeNetwork = cm?.activeNetwork
+            val caps = if (activeNetwork != null) cm.getNetworkCapabilities(activeNetwork) else null
 
-        val isConnected = caps != null && (
-            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) ||
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
-            )
+            val isConnected = caps != null && (
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) ||
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+                )
 
-        val transportLabel = when {
-            caps == null -> "Hors-ligne"
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Données mobiles"
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "Tunnel VPN"
-            else -> "Autre réseau"
-        }
-
-        var linkSpeedMbps: Int? = null
-        var frequencyMhz: Int? = null
-        if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) {
-            try {
-                val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-                @Suppress("DEPRECATION")
-                val info = wifiManager?.connectionInfo
-                if (info != null) {
-                    if (info.linkSpeed > 0) linkSpeedMbps = info.linkSpeed
-                    if (info.frequency > 0) frequencyMhz = info.frequency
-                }
-            } catch (_: Exception) {
+            val transportLabel = when {
+                caps == null -> "Hors-ligne"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Données mobiles"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "Tunnel VPN"
+                else -> "Autre réseau"
             }
+
+            var linkSpeedMbps: Int? = null
+            var frequencyMhz: Int? = null
+            if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) {
+                try {
+                    val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+                    @Suppress("DEPRECATION")
+                    val info = wifiManager?.connectionInfo
+                    if (info != null) {
+                        if (info.linkSpeed > 0) linkSpeedMbps = info.linkSpeed
+                        if (info.frequency > 0) frequencyMhz = info.frequency
+                    }
+                } catch (_: Exception) {
+                }
+            }
+
+            val isMetered = try {
+                cm?.isActiveNetworkMetered ?: false
+            } catch (_: Exception) {
+                false
+            }
+            val ipAddress = resolveLocalIpv4() ?: "Non attribuée"
+
+            NetworkInfo(
+                isConnected = isConnected,
+                transportLabel = transportLabel,
+                linkSpeedMbps = linkSpeedMbps,
+                frequencyMhz = frequencyMhz,
+                ipAddress = ipAddress,
+                isMetered = isMetered
+            )
+        } catch (_: Exception) {
+            NetworkInfo(
+                isConnected = false,
+                transportLabel = "Indisponible"
+            )
         }
-
-        val isMetered = cm?.isActiveNetworkMetered ?: false
-        val ipAddress = resolveLocalIpv4() ?: "Non attribuée"
-
-        return NetworkInfo(
-            isConnected = isConnected,
-            transportLabel = transportLabel,
-            linkSpeedMbps = linkSpeedMbps,
-            frequencyMhz = frequencyMhz,
-            ipAddress = ipAddress,
-            isMetered = isMetered
-        )
     }
 
     private fun resolveLocalIpv4(): String? {
@@ -187,8 +200,12 @@ class DeviceRepositoryImpl @Inject constructor(
     }
 
     override fun getCurrentBatterySnapshot(): BatteryInfo {
-        val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        return parseBatteryIntent(intent)
+        return try {
+            val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            parseBatteryIntent(intent)
+        } catch (_: Exception) {
+            parseBatteryIntent(null)
+        }
     }
 
     override fun getBatteryInfo(): Flow<BatteryInfo> = callbackFlow {
@@ -203,7 +220,15 @@ class DeviceRepositoryImpl @Inject constructor(
         }
 
         val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
-        context.registerReceiver(receiver, filter)
+        try {
+            ContextCompat.registerReceiver(
+                context,
+                receiver,
+                filter,
+                ContextCompat.RECEIVER_EXPORTED
+            )
+        } catch (_: Exception) {
+        }
 
         awaitClose {
             try {
@@ -294,23 +319,26 @@ class DeviceRepositoryImpl @Inject constructor(
             )
         }
 
-        val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        @Suppress("DEPRECATION")
-        val defaultDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            context.display ?: windowManager.defaultDisplay
-        } else {
-            windowManager.defaultDisplay
+        val displayManager = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+        val defaultDisplay = try {
+            displayManager?.getDisplay(Display.DEFAULT_DISPLAY)
+        } catch (_: Exception) {
+            null
         }
 
         val refreshRate = defaultDisplay?.refreshRate ?: 60f
         @Suppress("DEPRECATION")
-        val hdrSupported = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            (defaultDisplay?.hdrCapabilities?.supportedHdrTypes?.isNotEmpty()) == true
-        } else {
+        val hdrSupported = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                (defaultDisplay?.hdrCapabilities?.supportedHdrTypes?.isNotEmpty()) == true
+            } else {
+                false
+            }
+        } catch (_: Exception) {
             false
         }
 
-        val glEsVersion = actManager.deviceConfigurationInfo.glEsVersion ?: "3.0"
+        val glEsVersion = actManager.deviceConfigurationInfo?.glEsVersion ?: "3.0"
         val pm = context.packageManager
         val vulkanSupported = pm.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_VERSION)
 

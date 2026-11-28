@@ -33,8 +33,13 @@ class HardwareViewModel @Inject constructor(
     private fun startLiveFrequencyPolling() {
         viewModelScope.launch {
             while (isActive) {
-                val info = repository.getHardwareInfo()
-                _uiState.value = HardwareUiState(isLoading = false, hardwareInfo = info)
+                runCatching { repository.getHardwareInfo() }
+                    .onSuccess { info ->
+                        _uiState.value = HardwareUiState(isLoading = false, hardwareInfo = info)
+                    }
+                    .onFailure {
+                        _uiState.value = _uiState.value.copy(isLoading = false)
+                    }
                 delay(2000L)
             }
         }
