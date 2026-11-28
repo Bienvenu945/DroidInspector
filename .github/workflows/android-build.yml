@@ -65,22 +65,28 @@ jobs:
         run: ./gradlew bundleRelease --no-daemon --stacktrace
 
       - name: Sign Release APK (If Secrets Configured)
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "Aucun secret KEYSTORE_BASE64 configuré : APK Release non signé conservé."
+            exit 0
+          fi
           echo "$KEYSTORE_BASE64" | base64 --decode > release.keystore
           apksigner=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
-          "$apksigner" sign \
-            --ks release.keystore \
-            --ks-pass "env:KEYSTORE_PASSWORD" \
-            --ks-key-alias "$KEY_ALIAS" \
-            --key-pass "env:KEY_PASSWORD" \
-            --out app/build/outputs/apk/release/app-release-signed.apk \
-            app/build/outputs/apk/release/app-release-unsigned.apk
+          unsigned_apk=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          if [ -n "$unsigned_apk" ] && [ -n "$apksigner" ]; then
+            "$apksigner" sign \
+              --ks release.keystore \
+              --ks-pass "env:KEYSTORE_PASSWORD" \
+              --ks-key-alias "$KEY_ALIAS" \
+              --key-pass "env:KEY_PASSWORD" \
+              --out app/build/outputs/apk/release/app-release-signed.apk \
+              "$unsigned_apk"
+          fi
           rm -f release.keystore
 
       - name: Upload Debug APK Artifact
